@@ -2,19 +2,16 @@
    BallGame — Original Ball Physics Game
    Adapted from Matter.js based original
    =========================================== */
-
 export default class BallGame {
   #canvas;
   #ctx;
   #callbacks;
   #container;
-
   // Matter.js refs
   #engine;
   #render;
   #runner;
   #world;
-
   // Game state
   #balls = [];
   #holes = [];
@@ -26,7 +23,6 @@ export default class BallGame {
   #H = 0;
   #active = false;
   #winTriggered = false;
-
   // Funny fish distractor state
   #fish = {
     active: false,
@@ -39,7 +35,6 @@ export default class BallGame {
     talk: '',
     tailAnim: 0
   };
-
   // Constants
   static NUM_BALLS = 12;
   static BALL_COLORS = [
@@ -47,7 +42,6 @@ export default class BallGame {
     '#ec4899', '#8b5cf6', '#14b8a6', '#f97316',
     '#06b6d4', '#eab308', '#a855f7', '#f43f5e'
   ];
-
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {CanvasRenderingContext2D} ctx
@@ -59,29 +53,23 @@ export default class BallGame {
     this.#callbacks = callbacks;
     this.#container = canvas.parentElement;
   }
-
   start() {
     if (this.#active) return;
     this.#active = true;
-
     const { Engine, Render, Runner, World, Events } = Matter;
-
     if (this.#engine) {
       this.#runner = Runner.run(this.#engine);
       Render.run(this.#render);
       return;
     }
-
     // Resize canvas
     const size = this.#resizeCanvas();
     this.#W = size.width;
     this.#H = size.height;
-
     // Create physics engine
     this.#engine = Engine.create();
     this.#world = this.#engine.world;
     this.#world.gravity.y = 0.5;
-
     // Create renderer
     this.#render = Render.create({
       element: this.#container,
@@ -94,47 +82,35 @@ export default class BallGame {
         background: 'transparent'
       }
     });
-
     this.#canvas.style.backgroundColor = 'transparent';
-
     // Setup game elements
     this.#setupGame();
-
     // Physics loop
     Events.on(this.#engine, 'beforeUpdate', () => {
       if (!this.#active) return;
-
       this.#limitBallSpeed();
-
       if (this.#buttonAPressed) this.#jetAir(this.#W * 0.25);
       if (this.#buttonBPressed) this.#jetAir(this.#W * 0.75);
-
       this.#updateFish();
       this.#checkWinCondition();
     });
-
     // Render loop (bubbles and fish)
     Events.on(this.#render, 'afterRender', () => {
       if (!this.#active) return;
       this.#updateAndDrawBubbles();
       this.#drawFish();
     });
-
     // Start
     this.#runner = Runner.run(this.#engine);
     Render.run(this.#render);
   }
-
   stop() {
     if (!this.#active) return;
     this.#active = false;
-
     const { Runner, Render } = Matter;
-
     if (this.#runner) Runner.stop(this.#runner);
     if (this.#render) Render.stop(this.#render);
   }
-
   restart() {
     const { World } = Matter;
     World.clear(this.#world);
@@ -150,13 +126,11 @@ export default class BallGame {
     this.#callbacks.onWinHide?.();
     this.#setupGame();
   }
-
   resize(width, height) {
     this.#W = width;
     this.#H = height;
     this.#resizeCanvas();
   }
-
   onButtonADown() {
     this.#buttonAPressed = true;
     this.#jetAir(this.#W * 0.25);
@@ -171,50 +145,39 @@ export default class BallGame {
   onButtonBUp() {
     this.#buttonBPressed = false;
   }
-
   // ==========================================
   // PRIVATE METHODS
   // ==========================================
-
   #resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
     const rect = this.#container.getBoundingClientRect();
-
     this.#canvas.width = rect.width * dpr;
     this.#canvas.height = rect.height * dpr;
     this.#canvas.style.width = rect.width + 'px';
     this.#canvas.style.height = rect.height + 'px';
-
     this.#ctx.scale(dpr, dpr);
-
     return { width: rect.width, height: rect.height };
   }
-
   #setupGame() {
     const { Bodies, World, Common } = Matter;
     const W = this.#W;
     const H = this.#H;
-
-    // Walls
-    const wallOpts = { isStatic: true, restitution: 0.4, render: { visible: false } };
-    const ceilingOpts = {
-      isStatic: true, restitution: 0.5,
-      render: { fillStyle: 'rgba(30, 41, 59, 0.5)' }
-    };
-
+    // Extra thick solid walls & ceiling to prevent physics tunneling on mobile
+    const wallOpts = { isStatic: true, restitution: 0.5, render: { visible: false } };
     World.add(this.#world, [
-      Bodies.rectangle(W / 2, H + 10, W, 20, wallOpts),
-      Bodies.rectangle(W / 2, -5, W, 30, ceilingOpts),
-      Bodies.rectangle(W / 2, -50, W, 80, wallOpts),
-      Bodies.rectangle(-10, H / 2, 20, H, wallOpts),
-      Bodies.rectangle(W + 10, H / 2, 20, H, wallOpts),
+      // Floor (bottom)
+      Bodies.rectangle(W / 2, H + 75, W + 300, 150, wallOpts),
+      // Ceiling (top)
+      Bodies.rectangle(W / 2, -75, W + 300, 150, wallOpts),
+      // Left Wall
+      Bodies.rectangle(-75, H / 2, 150, H + 300, wallOpts),
+      // Right Wall
+      Bodies.rectangle(W + 75, H / 2, 150, H + 300, wallOpts),
     ]);
-
     // Holes
     const holeRadius = 22;
     const holeY = H * 0.15;
     const holeSpacing = W * 0.25;
-
     const createHole = (x) => {
       const visual = Bodies.circle(x, holeY, holeRadius, {
         isStatic: true, isSensor: true, label: 'hole-visual',
@@ -227,16 +190,13 @@ export default class BallGame {
       World.add(this.#world, [visual, sensor]);
       return { body: visual, sensor, scoredBalls: 0, cooldown: 0, x, y: holeY };
     };
-
     this.#holes.push(createHole(holeSpacing));
     this.#holes.push(createHole(W - holeSpacing));
-
     // Balls
     const ballRadius = 16;
     for (let i = 0; i < BallGame.NUM_BALLS; i++) {
       const x = Common.random(W * 0.1, W * 0.9);
       const y = H - Common.random(30, 80);
-
       const ball = Bodies.circle(x, y, ballRadius, {
         label: 'ball',
         frictionAir: 0.08,
@@ -255,12 +215,10 @@ export default class BallGame {
     }
     World.add(this.#world, this.#balls);
   }
-
   #jetAir(originX) {
     const { Body, Common } = Matter;
     const forceMag = -0.05 * (this.#W / 400);
     const jetRadius = this.#W * 0.45;
-
     for (const ball of this.#balls) {
       if (ball.isScored) continue;
       const dist = Math.abs(ball.position.x - originX);
@@ -275,7 +233,6 @@ export default class BallGame {
     }
     this.#spawnBubbles(originX);
   }
-
   #spawnBubbles(x) {
     const { Common } = Matter;
     const count = Common.random(15, 25);
@@ -289,21 +246,17 @@ export default class BallGame {
       });
     }
   }
-
   #updateAndDrawBubbles() {
     const ctx = this.#ctx;
     const { Common } = Matter;
-
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
     ctx.shadowColor = 'rgba(255, 255, 255, 1)';
     ctx.shadowBlur = 10;
-
     for (let i = this.#bubbles.length - 1; i >= 0; i--) {
       const b = this.#bubbles[i];
       b.y -= b.speed;
       b.x += Common.random(-0.5, 0.5);
       b.opacity -= 0.01;
-
       if (b.opacity <= 0) {
         this.#bubbles.splice(i, 1);
       } else {
@@ -316,11 +269,9 @@ export default class BallGame {
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
   }
-
   #updateFish() {
     const { Body, Common } = Matter;
     const fish = this.#fish;
-
     if (!fish.active) {
       fish.timer += 0.016;
       if (fish.timer >= fish.nextSpawn) {
@@ -331,25 +282,20 @@ export default class BallGame {
         fish.x = fish.dir === 1 ? -60 : this.#W + 60;
         fish.y = this.#H * (0.12 + Math.random() * 0.2); // Near hole height
         fish.speed = 2 + Math.random() * 1.5;
-
         const quotes = ['Aqui não! 🐟', 'Sai fora! 💨', 'Glub Glub! 🐡', 'Minha área! 🚫', 'Tchau bola! 🐠'];
         fish.talk = quotes[Math.floor(Math.random() * quotes.length)];
       }
       return;
     }
-
     // Move fish
     fish.x += fish.dir * fish.speed;
     fish.tailAnim += 0.25;
-
     // Check collision with balls to push/slap them away with velocity!
     for (const ball of this.#balls) {
       if (ball.isScored) continue;
-
       const dx = ball.position.x - fish.x;
       const dy = ball.position.y - fish.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-
       if (dist < 55) {
         // High impact tail slap! Set velocity directly so the ball flies away!
         const dirX = dx / (dist || 1);
@@ -361,32 +307,24 @@ export default class BallGame {
         Body.setAngularVelocity(ball, (Math.random() - 0.5) * 0.5);
       }
     }
-
     // Despawn fish off-screen
     if ((fish.dir === 1 && fish.x > this.#W + 80) || (fish.dir === -1 && fish.x < -80)) {
       fish.active = false;
     }
   }
-
   #drawFish() {
     const fish = this.#fish;
-
     // Draw filled hole status indicators
     this.#drawHoleStatus();
-
     if (!fish.active) return;
-
     const ctx = this.#ctx;
     ctx.save();
     ctx.translate(fish.x, fish.y);
-
     if (fish.dir === -1) {
       ctx.scale(-1, 1);
     }
-
     // Fish Tail animation
     const tailWiggle = Math.sin(fish.tailAnim) * 8;
-
     // Tail
     ctx.fillStyle = '#ff6b35';
     ctx.beginPath();
@@ -395,43 +333,35 @@ export default class BallGame {
     ctx.lineTo(-32, 12 + tailWiggle);
     ctx.closePath();
     ctx.fill();
-
     // Body
     ctx.fillStyle = '#ff8c42';
     ctx.beginPath();
     ctx.ellipse(0, 0, 22, 14, 0, 0, Math.PI * 2);
     ctx.fill();
-
     // Stripes
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(-4, 0, 10, -Math.PI / 2.5, Math.PI / 2.5);
     ctx.stroke();
-
     ctx.beginPath();
     ctx.arc(6, 0, 8, -Math.PI / 2.5, Math.PI / 2.5);
     ctx.stroke();
-
     // Eye
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(12, -4, 5, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.fillStyle = '#000000';
     ctx.beginPath();
     ctx.arc(14, -4, 2.5, 0, Math.PI * 2);
     ctx.fill();
-
     // Eye shine
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(15, -5, 1, 0, Math.PI * 2);
     ctx.fill();
-
     ctx.restore();
-
     // Speech Bubble (unflipped)
     if (fish.talk) {
       ctx.save();
@@ -439,7 +369,6 @@ export default class BallGame {
       const textWidth = ctx.measureText(fish.talk).width;
       const bx = fish.x;
       const by = fish.y - 24;
-
       // Bubble background
       ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
@@ -448,7 +377,6 @@ export default class BallGame {
       ctx.roundRect(bx - textWidth / 2 - 8, by - 14, textWidth + 16, 20, 10);
       ctx.fill();
       ctx.shadowBlur = 0;
-
       // Text
       ctx.fillStyle = '#1e293b';
       ctx.textAlign = 'center';
@@ -457,14 +385,12 @@ export default class BallGame {
       ctx.restore();
     }
   }
-
   #drawHoleStatus() {
     const ctx = this.#ctx;
     for (const hole of this.#holes) {
       // Decrease cooldown timer
       if (hole.cooldown > 0) {
         hole.cooldown -= 0.016;
-
         // Visual indicator for busy/processing hole
         ctx.save();
         ctx.fillStyle = 'rgba(234, 179, 8, 0.4)';
@@ -480,36 +406,60 @@ export default class BallGame {
       }
     }
   }
-
   #limitBallSpeed() {
     const { Body } = Matter;
     const maxSpeed = 12;
-
     for (const ball of this.#balls) {
       if (ball.isScored) continue;
+      // Speed limiting
       const spd = Math.sqrt(ball.velocity.x ** 2 + ball.velocity.y ** 2);
       if (spd > maxSpeed) {
         const s = maxSpeed / spd;
         Body.setVelocity(ball, { x: ball.velocity.x * s, y: ball.velocity.y * s });
       }
+      // Hard Ceiling & Wall Boundaries Clamp (Prevents tunneling through ceiling on mobile!)
+      const r = ball.circleRadius || 16;
+      // Ceiling clamp (Y top edge)
+      if (ball.position.y < r + 2) {
+        Body.setPosition(ball, { x: ball.position.x, y: r + 2 });
+        if (ball.velocity.y < 0) {
+          Body.setVelocity(ball, { x: ball.velocity.x, y: Math.abs(ball.velocity.y) * 0.4 });
+        }
+      }
+      // Floor clamp (Y bottom edge)
+      if (ball.position.y > this.#H - r - 2) {
+        Body.setPosition(ball, { x: ball.position.x, y: this.#H - r - 2 });
+        if (ball.velocity.y > 0) {
+          Body.setVelocity(ball, { x: ball.velocity.x, y: -Math.abs(ball.velocity.y) * 0.4 });
+        }
+      }
+      // Left Wall clamp
+      if (ball.position.x < r + 2) {
+        Body.setPosition(ball, { x: r + 2, y: ball.position.y });
+        if (ball.velocity.x < 0) {
+          Body.setVelocity(ball, { x: Math.abs(ball.velocity.x) * 0.4, y: ball.velocity.y });
+        }
+      }
+      // Right Wall clamp
+      else if (ball.position.x > this.#W - r - 2) {
+        Body.setPosition(ball, { x: this.#W - r - 2, y: ball.position.y });
+        if (ball.velocity.x > 0) {
+          Body.setVelocity(ball, { x: -Math.abs(ball.velocity.x) * 0.4, y: ball.velocity.y });
+        }
+      }
     }
   }
-
   #checkWinCondition() {
     const { Body } = Matter;
-
     for (const ball of this.#balls) {
       if (ball.isScored) continue;
-
       for (const hole of this.#holes) {
         // ONE AT A TIME RULE: If hole is currently in cooldown (just swallowed a ball), skip it!
         if (hole.cooldown && hole.cooldown > 0) continue;
-
         const dx = hole.x - ball.position.x;
         const dy = hole.y - ball.position.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
         const spd = Math.sqrt(ball.velocity.x ** 2 + ball.velocity.y ** 2);
-
         // Gentle suction effect when ball is close to open hole
         if (dist < 26 && spd < 6.0) {
           Body.applyForce(ball, ball.position, {
@@ -517,18 +467,15 @@ export default class BallGame {
             y: dy * 0.0003
           });
         }
-
         // Hole capture condition (ONLY 1 BALL AT A TIME)
         if (dist < 20 && spd < 5.0) {
           ball.isScored = true;
           this.#animateBallIntoHole(ball, hole);
-
           // Set 1.2 second cooldown so no other ball can enter this hole at the same time!
           hole.cooldown = 1.2;
           hole.scoredBalls++;
           this.#score++;
           this.#callbacks.onScoreChange?.(this.#score);
-
           // WIN CONDITION: WIN WHEN ALL 12 BALLS ARE SCORED!
           if (this.#score >= BallGame.NUM_BALLS) {
             if (!this.#winTriggered) {
@@ -536,18 +483,15 @@ export default class BallGame {
               this.#callbacks.onWin?.();
             }
           }
-
           // Break loop for this ball so it doesn't trigger multiple holes
           break;
         }
       }
     }
   }
-
   #animateBallIntoHole(ball, hole) {
     const { Body, World } = Matter;
     let scale = 1;
-
     const shrink = setInterval(() => {
       scale -= 0.1;
       if (scale <= 0) {
